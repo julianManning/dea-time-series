@@ -64,6 +64,8 @@ def band_index_settings(P: dict) -> dict:
         percentiles=P["scene_qa"]["percentiles"],
         temporal_outputs=P["temporal"]["outputs"], anchor=P["temporal"]["anchor"],
         year_start_month=P["temporal"]["year_start_month"], min_scenes=P["temporal"]["min_scenes"],
+        fc_product=P.get("fractional_cover", {}).get("product", "ga_ls_fc_3"),
+        fc_max_unmixing_error=P.get("fractional_cover", {}).get("max_unmixing_error"),
         time_block_years=P["performance"]["time_block_years"], output_folder=str(P["output_folder"]),
         resume=P["performance"]["resume"],
     )

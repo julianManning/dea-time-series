@@ -359,7 +359,7 @@ def composite_polygon_sensor(
             b_start = str(pd.Timestamp(block["Load_Start"].min()) - pd.Timedelta(days=1))[:10]
             b_end = str(pd.Timestamp(block["Load_End"].max()) + pd.Timedelta(days=1))[:10]
             ds = load_sensor_block(dc, cfg, sensor, products, geopolygon, (b_start, b_end),
-                                   measurements, output_crs)
+                                   measurements, output_crs, indices=indices)
             if ds is None:
                 for _, p in block.iterrows():
                     records.append(_record(poly, sensor_label, lab, p, None, None, 0, 0, None, "no_data"))
@@ -540,7 +540,8 @@ def _composite_period(ds, in_period, mask, n_poly, x, y, res, crs, sensor, senso
                                        band_map=band_map)
             valid = np.ones((refl.sizes["time"],) + mask.shape, dtype=bool)
             for var in refl.data_vars:
-                valid &= np.isfinite(refl[var].values)
+                if not str(var).startswith("fc_"):   # scene validity = reflectance (cloud) mask only
+                    valid &= np.isfinite(refl[var].values)
             if plan is not None:
                 keep = np.arange(chunk.size)
             else:

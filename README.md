@@ -20,7 +20,7 @@
   </tr>
 </table>
 
-A memory-safe Python workflow for the **Digital Earth Australia (DEA) Sandbox** that turns **DEA Collection 3 Landsat and Sentinel-2 surface reflectance** into per-polygon spectral-index time series and per-pixel composites. It reads study sites from a shapefile or GeoPackage, previews them on an interactive multi-basemap map, computes 35 tested indices (plus ~280 more through spyndex), cleans the scene record (missed cloud, outliers, optional tide filter, Landsat platform offsets), and exports daily, n-monthly and n-yearly CSVs, Cloud-Optimised GeoTIFF composites and, optionally, labelled reflectance bands. Every setting lives in one `project_config.yml`.
+A memory-safe Python workflow for the **Digital Earth Australia (DEA) Sandbox** that turns **DEA Collection 3 Landsat and Sentinel-2 surface reflectance** into per-polygon spectral-index time series and per-pixel composites. It reads study sites from a shapefile or GeoPackage, previews them on an interactive multi-basemap map, computes 44 tested indices plus DEA Fractional Cover (and ~280 more through spyndex), cleans the scene record (missed cloud, outliers, optional tide filter, Landsat platform offsets), and exports daily, n-monthly and n-yearly CSVs, Cloud-Optimised GeoTIFF composites and, optionally, labelled reflectance bands. Every setting lives in one `project_config.yml`.
 
 <br clear="right">
 
@@ -49,7 +49,7 @@ Instead of a "black-box" package, this repository is a transparent **Clone-and-R
 * **Interactive ROI Preview**: every polygon on a Folium map with five switchable basemaps (Esri World Imagery, Esri World Topo, OpenStreetMap, CartoDB Positron, CartoDB Dark Matter), coloured by site type, with tooltips (ID, name, type, area), labels, fullscreen and distance / area measuring tools, saved as standalone HTML.
 * **Automatic Product Discovery**: every `ga_ls*_ard_3` and `ga_s2*m_ard_3` product is found by pattern, so Sentinel-2C and later platforms are never silently left out.
 * **Band-Minimal, Time-Blocked Loading**: only the bands the selected indices need are read, a few years at a time, so long records and many polygons stay inside the Sandbox memory limit.
-* **Tested Indices First, spyndex Second**: 35 hand-checked formulas (vegetation, moisture, water, built-up, minerals, tasseled cap, red-edge) are primary; any other name is computed with [spyndex](https://github.com/awesome-spectral-indices/spyndex) (~280 indices). Sensor support is derived from the bands each index needs.
+* **Tested Indices First, spyndex Second**: 44 hand-checked formulas (vegetation, moisture, water, salinity, built-up, minerals, mangrove, tasseled cap per sensor, red-edge) covering every index in DEA's `calculate_indices` are primary; any other name is computed with [spyndex](https://github.com/awesome-spectral-indices/spyndex) (~280 indices). Sensor support is derived from the bands each index needs.
 * **Polygon-Level QA and Scene Clean-Up**: valid fraction is measured inside the polygon; a missed-cloud floor, a one-sided robust outlier test and a cross-site regional test remove bad scenes, and Landsat platform offsets are estimated from same-day pairs and pooled over sites. No reload is needed to change any of it.
 * **Modelled Tide at Every Scene**: FES2022 tide height (m MSL, and m LAT at a reference gauge) at each acquisition time via `eo-tides`, with a per-site tidal-range coverage table and an optional tide filter.
 * **Daily, Monthly and Yearly Outputs**: CSVs per polygon and index (scene statistics, statistics of scene means and exact pixel-pooled mean / std), and Cloud-Optimised GeoTIFFs: one per scene date (daily) or per-pixel composites (median, mean, percentiles, std, min, max) per n-month or n-year period.
@@ -162,15 +162,18 @@ Run `p210_analysis__band_index_composites.ipynb` after `p200`. With `composites.
 
 | Group | Indices | Sensors |
 | :--- | :--- | :--- |
-| Vegetation | NDVI, kNDVI, EVI, EVI2, SAVI, MSAVI, OSAVI, GNDVI, NIRv, LAI | both |
-| Moisture & Burn | NDMI, NBR, NBR2, BAI | both |
-| Water & Soil | NDWI, MNDWI, AWEI_ns, AWEI_sh, WI, BSI | both |
+| Vegetation | NDVI, kNDVI, EVI, EVI2, SAVI, MSAVI, OSAVI, GNDVI, NIRv, LAI, SRVI | both |
+| Moisture & Burn | NDMI, NBR, NBR2, NDTI, BAI | both |
+| Water & Soil | NDWI, MNDWI, AWEI_ns, AWEI_sh, WI, SRWI, NDTI2 (turbidity), BSI, SI (salinity) | both |
 | Built-Up | NDBI, BUI, BAEI, NBI | both |
 | Snow & Minerals | NDSI, CMR, FMR, IOR | both |
-| Tasseled Cap | TCB, TCG, TCW (Crist 1985 coefficients) | both (approximation on S2) |
+| Mangrove | CMRI (NDVI − NDWI) | both |
+| Tasseled Cap | TCB, TCG, TCW (Crist 1985) | Landsat only |
+| Tasseled Cap (S2) | TCB_GSO, TCG_GSO, TCW_GSO (Nedkov 2017) | Sentinel-2 only |
 | Red-Edge | NDRE, CIre, NDCI, MTCI | Sentinel-2 only |
+| Fractional Cover | FC_PV, FC_NPV, FC_BS: read from DEA Fractional Cover (`ga_ls_fc_3`, percent), same cloud mask | Landsat only |
 
-These tested formulas are primary. Any other name in `indices` is computed with spyndex using its published formula and default constants; indices needing bands DEA ARD lacks (thermal, kernels) are skipped. List them with `catalogue_table(include_spyndex=True)`.
+These tested formulas are primary; the header of `Tools/band_index_catalogue_utility.py` lists each one with its author and year. Two deliberately follow the original paper rather than DEA's `calculate_indices`: **AWEI_ns** (Feyisa 2014 sum; DEA's code multiplies) and **TCB** (SWIR2 +0.2303, Crist 1985; DEA's code −0.2303). List both tasselled cap sets in `indices` and each sensor uses its own. Any other name in `indices` is computed with spyndex using its published formula and default constants; indices needing bands DEA ARD lacks (thermal, kernels) are skipped. List them with `catalogue_table(include_spyndex=True)`.
 
 ---
 

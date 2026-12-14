@@ -22,26 +22,62 @@ time_ranges:              # datacube-style; "2026-07" ends on 31 Jul 2026
   sentinel2: ["2015-07", "2026-07"]     # Sentinel-2A ARD begins mid-2015
 
 # ---------------- Indices ----------------
-# Tested catalogue (Tools/band_index_catalogue_utility.py, primary). Full set:
-#   NDVI, kNDVI, EVI, EVI2, SAVI, MSAVI, OSAVI, GNDVI, NIRv, LAI    greenness / structure
-#   NDMI, NBR, NBR2                                                 moisture / disturbance
-#   NDWI, MNDWI, BSI, AWEI_ns, AWEI_sh, WI                          water / soil
-#   NDBI, BUI, BAEI, NBI                                            built-up
-#   BAI, NDSI, CMR, FMR, IOR                                        burn, snow & minerals
-#   TCB, TCG, TCW                                                   tasseled cap
-#   NDRE, CIre, NDCI, MTCI                                          red-edge (Sentinel-2 only)
-# Any other name is computed with spyndex as a fallback (~280; catalogue_table(include_spyndex=True)).
-# Roles for the mangrove tidal-wetting / dieback study:
-#   kNDVI - main greenness / condition, no saturation in dense canopy (alt: EVI)
-#   NDRE  - early chlorophyll stress, red-edge (B5 is 20 m) (alt: CIre)
-#   NDMI  - canopy water / salt stress - most direct link to wetting deficit
-#   NIRv  - structure x greenness, tracks canopy thinning and loss
-#   NDVI  - comparison with other studies only (saturates)
-# Not used: SAVI, MSAVI (dry-soil correction, wrong over mud/water), GNDVI (redundant with NDRE),
-#           LAI (empirical EVI rescale, not calibrated for mangroves),
-#           NBR (overlaps NDMI; use its year-on-year change only for abrupt loss)
-indices: [kNDVI, NDRE, NDMI, NIRv, NDVI]
+# Names from the tested catalogue (Tools/band_index_catalogue_utility.py, primary; its header lists every
+# index with author and year). Any other name is computed with spyndex (~280; catalogue_table(include_spyndex=True)).
+# An index a sensor cannot compute is skipped for that sensor only (e.g. red-edge on Landsat).
+# Full catalogue:
+#   NDVI, kNDVI, EVI, EVI2, SAVI, MSAVI, OSAVI, GNDVI, NIRv, LAI, SRVI    greenness / structure
+#   NDMI, NBR, NBR2, NDTI, BAI                                           moisture / disturbance / burn
+#   NDWI, MNDWI, AWEI_ns, AWEI_sh, WI, SRWI, NDTI2, BSI, SI              water / turbidity / soil / salt
+#   NDBI, BUI, BAEI, NBI                                                 built-up
+#   NDSI, CMR, FMR, IOR                                                  snow & minerals
+#   CMRI                                                                 mangrove
+#   TCB, TCG, TCW (Landsat, Crist 1985) | TCB_GSO, TCG_GSO, TCW_GSO (Sentinel-2, Nedkov 2017)
+#   NDRE, CIre, NDCI, MTCI                                               red-edge (Sentinel-2 only)
+#   FC_PV, FC_NPV, FC_BS                                                 DEA Fractional Cover product (Landsat only)
+indices:
+  # greenness / photosynthesis
+  - NDVI
+  - kNDVI
+  - EVI
+  - NIRv       # tracks photosynthesis, less affected by the mud background
+  - MSAVI      # corrects for bright mud under sparse scrub
+  # red-edge, chlorophyll (Sentinel-2 only; spyndex)
+  - NDREI
+  - CIRE       # spyndex: NIR / B5 - 1 (the catalogue's CIre is B7 / B5 - 1)
+  - PSRI       # spyndex: (B4 - B2) / B6, senescence (yellowing before dieback)
+  # canopy water (tide-sensitive)
+  - NDMI
+  - GVMI       # spyndex
+  # damage / disturbance (tide-sensitive)
+  - NBR
+  # mangrove-specific
+  - MVI        # spyndex: (NIR - G) / (SWIR1 - G)
+  - CMRI       # NDVI - NDWI, mangrove vs non-mangrove contrast, edge loss
+  - MI         # spyndex: (NIR - SWIR1) / (NIR x SWIR1)
+  # surface water (tide-sensitive)
+  - MNDWI
+  - NDWI
+  # bare soil / salt
+  - BSI
+  - SI         # salinity sqrt(Blue x Red), salt crust on hypersaline flats
+  # tasselled cap: each sensor runs its own coefficients
+  - TCB        # Landsat, Crist (1985)
+  - TCG
+  - TCW
+  - TCB_GSO    # Sentinel-2, Nedkov (2017)
+  - TCG_GSO
+  - TCW_GSO
+  # fractional cover (DEA product, Landsat only): NPV = dead wood, the most direct dieback signal
+  - FC_PV
+  - FC_NPV
+  - FC_BS
 s2_nir: broad             # broad = B8 (DEA default) | narrow = B8A (closer to Landsat NIR, 20 m)
+
+# ---------------- Fractional cover (only used when FC_* indices are listed) ----------------
+fractional_cover:
+  product: ga_ls_fc_3        # DEA Fractional Cover, Landsat (percent PV / NPV / BS)
+  max_unmixing_error: null   # e.g. 30 drops pixels where the unmixing error is above 30; null = keep all
 
 # ---------------- Grid ----------------
 grid:

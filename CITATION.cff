@@ -7,7 +7,8 @@ authors:
     given-names: Julian
     email: julian.manning@outlook.com
     orcid: "https://orcid.org/0000-0003-4481-5474"
-version: 0.1.0
+version: 1.1.0
+date-released: 2026-12-14
 license: MIT
 repository-code: "https://github.com/julianManning/dea-time-series"
 keywords:

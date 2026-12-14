@@ -48,6 +48,7 @@ import geopandas as gpd
 from band_index_catalogue_utility import (
     NATIVE_RESOLUTION,
     SENSOR_LABELS,
+    fc_measurements,
     required_measurements,
     resolve_indices,
 )
@@ -194,6 +195,10 @@ class BandIndexConfig:
     load_min_gooddata: float = 0.0
     mask_negative: bool = True
 
+    # ---------------- Fractional cover (DEA product; only loaded when FC_* indices are requested) ----------------
+    fc_product: str = "ga_ls_fc_3"
+    fc_max_unmixing_error: Optional[float] = None     # drop FC pixels with unmixing error above this; None = keep all
+
     # ---------------- QA & statistics ----------------
     min_valid_fraction: float = 0.5
     min_valid_pixels: int = 5
@@ -222,6 +227,8 @@ class BandIndexConfig:
                 "load_min_gooddata", "mask_negative", "percentiles", "min_valid_fraction",
                 "min_valid_pixels")
         sig = {k: _jsonable(getattr(self, k)) for k in keys}
+        if any(str(i).startswith("FC_") for i in self.indices):   # only then, so existing caches stay valid
+            sig.update({"fc_product": self.fc_product, "fc_max_unmixing_error": self.fc_max_unmixing_error})
         sig.update({
             "sensor": sensor,
             "time_range": _jsonable(self.time_ranges.get(sensor)),
@@ -541,6 +548,7 @@ def load_sensor_block(
     verbose: bool = False,
     resolution: Optional[float] = None,
     resampling: Optional[dict] = None,
+    indices: Optional[list] = None,
 ) -> Optional[xr.Dataset]:
     """
     Lazily load one sensor, one polygon, one time block with ``load_ard``.
@@ -558,6 +566,8 @@ def load_sensor_block(
         resolution (float, optional): Pixel size; ``None`` = ``cfg.resolution[sensor]`` (band export
             passes each group's resolution).
         resampling (dict, optional): ``None`` = ``cfg.resampling``.
+        indices (list[str], optional): Indices to compute; FC_* indices add the DEA Fractional
+            Cover layers (``fc_pv``, ``fc_npv``, ``fc_bs``) on the same grid and dates.
 
     Returns:
         xr.Dataset | None: Cloud-masked, dask-backed dataset with unique, sorted times;
@@ -605,6 +615,51 @@ def load_sensor_block(
 
     _, first = np.unique(ds["time"].values, return_index=True)
     ds = ds.isel(time=np.sort(first)).sortby("time")
+    if indices:
+        ds = add_fractional_cover(dc, cfg, ds, indices)
+    return ds
+
+
+def add_fractional_cover(dc, cfg: BandIndexConfig, ds: xr.Dataset, indices) -> xr.Dataset:
+    """
+    Add DEA Fractional Cover layers to a loaded ARD block.
+
+    Inputs: ARD block from load_ard (time, y, x); index names (only FC_* ones matter)
+    Outputs: same dataset plus fc_pv / fc_npv / fc_bs (float32, percent, NaN = no data)
+    CRS / units: loaded on the ARD block's own grid (like=ds); percent of the pixel (0-100, may slightly exceed)
+    Nodata: product nodata and, if cfg.fc_max_unmixing_error is set, pixels with a larger unmixing
+        error become NaN; scenes without an FC dataset are all NaN. The ARD cloud mask is applied
+        later in prepare_reflectance.
+    Notes: FC scenes are matched to ARD scenes by nearest time within 2 h (both are grouped by solar
+        day, so they normally share the timestamp). Landsat only.
+    """
+    measurements = fc_measurements(indices)
+    if not measurements:
+        return ds
+    from datacube.utils.masking import mask_invalid_data
+
+    t = pd.to_datetime(ds["time"].values)
+    time_range = (str((t.min() - pd.Timedelta(days=1)).date()), str((t.max() + pd.Timedelta(days=1)).date()))
+    load = measurements + (["ue"] if cfg.fc_max_unmixing_error is not None else [])
+    template = ds[list(ds.data_vars)[0]]
+    try:
+        fc = dc.load(product=cfg.fc_product, measurements=load, like=ds, time=time_range,
+                     group_by="solar_day", dask_chunks=cfg.dask_chunks, skip_broken_datasets=True)
+    except Exception as exc:
+        print(f"\x1b[93m   ⚠️ Fractional cover not loaded ({str(exc)[:120]}); FC_* will be empty.\x1b[0m")
+        fc = None
+    if fc is None or fc.sizes.get("time", 0) == 0:
+        for m in measurements:
+            ds[f"fc_{m}"] = xr.full_like(template, np.nan, dtype="float32")
+        return ds
+    fc = mask_invalid_data(fc).sortby("time")
+    _, first = np.unique(fc["time"].values, return_index=True)
+    fc = fc.isel(time=np.sort(first))
+    fc = fc.reindex(time=ds["time"].values, method="nearest", tolerance=np.timedelta64(2, "h"))
+    if cfg.fc_max_unmixing_error is not None:
+        fc = fc.where(fc["ue"] <= cfg.fc_max_unmixing_error)
+    for m in measurements:
+        ds[f"fc_{m}"] = (("time", "y", "x"), fc[m].transpose("time", "y", "x").astype("float32").data)
     return ds
 
 
@@ -781,7 +836,7 @@ def run_polygon_sensor(
 
     for b_start, b_end in blocks:
         ds = load_sensor_block(dc, cfg, sensor, products, geopolygon, (b_start, b_end),
-                               measurements, output_crs)
+                               measurements, output_crs, indices=indices)
         if ds is None:
             print(f"   {b_start} → {b_end}: no observations")
             continue
@@ -1073,7 +1128,8 @@ def load_preview_scenes(
     for d in dates:
         d = pd.Timestamp(d)
         win = (str((d - pd.Timedelta(days=1)).date()), str((d + pd.Timedelta(days=1)).date()))
-        ds = load_sensor_block(dc, cfg, sensor, products, geopolygon, win, measurements, output_crs)
+        ds = load_sensor_block(dc, cfg, sensor, products, geopolygon, win, measurements, output_crs,
+                               indices=indices)
         if ds is not None:
             parts.append(ds)
     if not parts:

@@ -34,7 +34,7 @@ import pandas as pd
 import xarray as xr
 
 # ---------------- Local ----------------
-from band_index_catalogue_utility import INDEX_CATALOGUE, index_source, sensor_band_map, spyndex_params
+from band_index_catalogue_utility import FC_BANDS, INDEX_CATALOGUE, index_source, sensor_band_map, spyndex_params
 
 
 # ====================================================================================================
@@ -74,8 +74,12 @@ def prepare_reflectance(
         band_map (dict, optional): Output name -> DEA measurement name, used instead of the
             sensor's generic map (the band export passes ``{label: dea_name}``).
 
+    Fractional-cover variables (``fc_pv``, ``fc_npv``, ``fc_bs``, percent) added by ``load_sensor_block``
+    are carried through unscaled and set to NaN wherever the reflectance is masked (cloud, shadow,
+    negative reflectance), so they share the ARD cloud mask.
+
     Returns:
-        xr.Dataset: float32 reflectance with generic band names (only the bands present).
+        xr.Dataset: float32 reflectance with generic band names (only the bands present), plus any FC variables.
     """
     band_map = band_map or sensor_band_map(sensor, s2_nir=s2_nir)
     # built per output name, so one measurement can feed two names (s2_nir="narrow": nir and nir_2 = B8A)
@@ -87,6 +91,14 @@ def prepare_reflectance(
             neg = out[var] < 0
             any_negative = neg if any_negative is None else (any_negative | neg)
         out = out.where(~any_negative)
+    fc_names = [n for n in FC_BANDS if n in ds.data_vars]
+    if fc_names and len(out.data_vars):
+        clear = None
+        for var in out.data_vars:
+            ok = out[var].notnull()
+            clear = ok if clear is None else (clear & ok)
+        for n in fc_names:
+            out[n] = ds[n].astype("float32").where(clear)
     return out
 
 

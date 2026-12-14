@@ -20,6 +20,63 @@ Key Features:
   Spectral Indices, ~280 indices) as a fallback; its formula and default constants are used.
 - Band catalogue (`BAND_CATALOGUE`): every DEA ARD reflectance band with a stable label,
   native resolution, centre wavelength, platforms and spyndex code, for the band export.
+- An index can be limited to some sensors (`"sensors"` in its entry): Landsat tasseled cap
+  uses Crist (1985), Sentinel-2 uses Nedkov (2017); list both sets and each sensor runs its own.
+- Fractional cover (FC_PV, FC_NPV, FC_BS) is not a formula: it is read from the DEA Fractional
+  Cover product (`ga_ls_fc_3`, Landsat only) on the same grid and dates as the reflectance.
+
+Index reference list (formula variant used here; all formulas on 0-1 surface reflectance)
+    AWEI_ns  (Automated Water Extraction Index, no shadows, Feyisa et al. 2014) *
+    AWEI_sh  (Automated Water Extraction Index, shadows, Feyisa et al. 2014)
+    BAEI     (Built-Up Area Extraction Index, Bouzekri et al. 2015)
+    BAI      (Burn Area Index, Martin 1998)
+    BSI      (Bare Soil Index, Rikimaru et al. 2002)
+    BUI      (Built-Up Index, He et al. 2010)
+    CIre     (Red-Edge Chlorophyll Index B7/B5 - 1, Gitelson et al. 2003) - Sentinel-2 only
+    CMR      (Clay Minerals Ratio, Drury 1987)
+    CMRI     (Combined Mangrove Recognition Index, NDVI - NDWI, Gupta et al. 2018)
+    EVI      (Enhanced Vegetation Index, Huete et al. 2002)
+    EVI2     (Two-band Enhanced Vegetation Index, Jiang et al. 2008)
+    FC_BS    (Bare Soil fraction, DEA Fractional Cover product, Geoscience Australia) - Landsat only
+    FC_NPV   (Non-Photosynthetic Vegetation fraction, DEA Fractional Cover product, Geoscience Australia) - Landsat only
+    FC_PV    (Photosynthetic Vegetation fraction, DEA Fractional Cover product, Geoscience Australia) - Landsat only
+    FMR      (Ferrous Minerals Ratio, Segal 1982)
+    GNDVI    (Green Normalised Difference Vegetation Index, Gitelson et al. 1996)
+    IOR      (Iron Oxide Ratio, Segal 1982)
+    kNDVI    (Kernel Normalised Difference Vegetation Index, Camps-Valls et al. 2021)
+    LAI      (Leaf Area Index from EVI, Boegh et al. 2002)
+    MNDWI    (Modified Normalised Difference Water Index, Xu 2006)
+    MSAVI    (Modified Soil Adjusted Vegetation Index, Qi et al. 1994)
+    MTCI     (MERIS Terrestrial Chlorophyll Index, Dash & Curran 2004) - Sentinel-2 only
+    NBI      (New Built-Up Index, Jieli et al. 2010; form as in DEA calculate_indices)
+    NBR      (Normalised Burn Ratio, Lopez Garcia & Caselles 1991)
+    NBR2     (Normalised Burn Ratio 2, USGS; same form as NDTI)
+    NDBI     (Normalised Difference Built-Up Index, Zha et al. 2003)
+    NDCI     (Normalised Difference Chlorophyll Index, Mishra & Mishra 2012) - Sentinel-2 only
+    NDMI     (Normalised Difference Moisture Index, Gao 1996)
+    NDRE     (Normalised Difference Red-Edge Index, Barnes et al. 2000) - Sentinel-2 only
+    NDSI     (Normalised Difference Snow Index, Hall et al. 1995)
+    NDTI     (Normalised Difference Tillage Index, Van Deventer et al. 1997)
+    NDTI2    (Normalised Difference Turbidity Index, Lacaux et al. 2007)
+    NDVI     (Normalised Difference Vegetation Index, Rouse et al. 1973)
+    NDWI     (Normalised Difference Water Index, McFeeters 1996)
+    NIRv     (Near-Infrared Reflectance of Vegetation, Badgley et al. 2017)
+    OSAVI    (Optimised Soil Adjusted Vegetation Index, Rondeaux et al. 1996)
+    SAVI     (Soil Adjusted Vegetation Index, L = 0.5, Huete 1988)
+    SI       (Salinity Index, sqrt(Blue x Red), Khan et al. 2001; not spyndex's Shadow Index)
+    SRVI     (Symbolic Regression Vegetation Index, Chrysostomou 2026)
+    SRWI     (Symbolic Regression Water Index, Chrysostomou 2026)
+    TCB      (Tasseled Cap Brightness, Crist 1985) * - Landsat only
+    TCG      (Tasseled Cap Greenness, Crist 1985) - Landsat only
+    TCW      (Tasseled Cap Wetness, Crist 1985) - Landsat only
+    TCB_GSO  (Tasseled Cap Brightness, Nedkov 2017) - Sentinel-2 only
+    TCG_GSO  (Tasseled Cap Greenness, Nedkov 2017) - Sentinel-2 only
+    TCW_GSO  (Tasseled Cap Wetness, Nedkov 2017) - Sentinel-2 only
+    WI       (Water Index, Fisher et al. 2016)
+  * Differs from DEA's calculate_indices, kept as in the original paper:
+    AWEI_ns  = 4(G - SWIR1) - (0.25 NIR + 2.75 SWIR2); DEA's code multiplies (0.25 NIR x 2.75 SWIR2).
+    TCB      SWIR2 coefficient +0.2303 (Crist 1985); DEA's code uses -0.2303.
+  Any other name is taken from spyndex (its own formula and reference).
 
 Author: Julian Manning
 Created: October 2026
@@ -227,6 +284,14 @@ INDEX_CATALOGUE = {
         "range": (-1.0, 1.0),
         "reference": "Lopez Garcia & Caselles (1991)",
     },
+    "NDTI": {
+        "name": "Normalised Difference Tillage Index",
+        "group": "Moisture & Burn",
+        "bands": ("swir1", "swir2"),
+        "func": lambda b: _nd(b["swir1"], b["swir2"]),
+        "range": (-0.5, 0.5),
+        "reference": "Van Deventer et al. (1997)",
+    },
     "NBR2": {
         "name": "Normalised Burn Ratio 2",
         "group": "Moisture & Burn",
@@ -236,6 +301,30 @@ INDEX_CATALOGUE = {
         "reference": "USGS Landsat Spectral Indices product guide (NBR2; same form as NDTI)",
     },
     # ---------------- Water / soil ----------------
+    "NDTI2": {
+        "name": "Normalised Difference Turbidity Index",
+        "group": "Water & Soil",
+        "bands": ("red", "green"),
+        "func": lambda b: _nd(b["red"], b["green"]),
+        "range": (-1.0, 1.0),
+        "reference": "Lacaux et al. (2007)",
+    },
+    "SRWI": {
+        "name": "Symbolic Regression Water Index",
+        "group": "Water & Soil",
+        "bands": ("green", "blue", "nir", "swir1"),
+        "func": lambda b: _nd(b["green"] + b["blue"], b["nir"] + b["swir1"]),
+        "range": (-1.0, 1.0),
+        "reference": "Chrysostomou (2026)",
+    },
+    "SI": {
+        "name": "Salinity Index, sqrt(Blue x Red) (salt-crust proxy; not spyndex's Shadow Index)",
+        "group": "Water & Soil",
+        "bands": ("blue", "red"),
+        "func": lambda b: np.sqrt(b["blue"] * b["red"]),
+        "range": (0.0, 0.4),
+        "reference": "Khan et al. (2001)",
+    },
     "NDWI": {
         "name": "Normalised Difference Water Index",
         "group": "Water & Soil",
@@ -360,9 +449,27 @@ INDEX_CATALOGUE = {
         "range": (0.0, 5.0),
         "reference": "Segal (1982)",
     },
-    # ---------------- Tasseled cap (Landsat TM reflectance-factor coefficients) ----------------
-    # Crist (1985). Applied to Sentinel-2 as an approximation only. Note: DEA's
-    # calculate_indices uses -0.2303 for SWIR2 in TCB; Crist (1985) gives +0.2303.
+    # ---------------- Mangrove ----------------
+    "CMRI": {
+        "name": "Combined Mangrove Recognition Index (NDVI - NDWI)",
+        "group": "Mangrove",
+        "bands": ("nir", "red", "green"),
+        "func": lambda b: _ndvi(b) - _nd(b["green"], b["nir"]),
+        "range": (-1.0, 2.0),
+        "reference": "Gupta et al. (2018)",
+    },
+    # ---------------- Vegetation: extra (DEA calculate_indices) ----------------
+    "SRVI": {
+        "name": "Symbolic Regression Vegetation Index",
+        "group": "Vegetation",
+        "bands": ("nir", "red", "green", "swir1"),
+        "func": lambda b: (2.0 * b["nir"] - 3.0 * b["red"]) / (b["nir"] + b["red"] + 0.5 * (b["green"] + b["swir1"])),
+        "range": (-1.0, 2.0),
+        "reference": "Chrysostomou (2026)",
+    },
+    # ---------------- Tasseled cap: Landsat (TM reflectance-factor coefficients) ----------------
+    # Crist (1985), Landsat only (one set for LS5-9, as DEA's tasseled cap percentiles product).
+    # Note: DEA's calculate_indices uses -0.2303 for SWIR2 in TCB; Crist (1985) gives +0.2303 (kept).
     "TCB": {
         "name": "Tasseled Cap Brightness",
         "group": "Tasseled Cap",
@@ -370,6 +477,7 @@ INDEX_CATALOGUE = {
         "func": lambda b: (0.2043 * b["blue"] + 0.4158 * b["green"] + 0.5524 * b["red"]
                            + 0.5741 * b["nir"] + 0.3124 * b["swir1"] + 0.2303 * b["swir2"]),
         "range": (0.0, 1.0),
+        "sensors": ("landsat",),
         "reference": "Crist (1985)",
     },
     "TCG": {
@@ -379,6 +487,7 @@ INDEX_CATALOGUE = {
         "func": lambda b: (-0.1603 * b["blue"] - 0.2819 * b["green"] - 0.4934 * b["red"]
                            + 0.7940 * b["nir"] - 0.0002 * b["swir1"] - 0.1446 * b["swir2"]),
         "range": (-0.3, 0.5),
+        "sensors": ("landsat",),
         "reference": "Crist (1985)",
     },
     "TCW": {
@@ -388,7 +497,67 @@ INDEX_CATALOGUE = {
         "func": lambda b: (0.0315 * b["blue"] + 0.2021 * b["green"] + 0.3102 * b["red"]
                            + 0.1594 * b["nir"] - 0.6806 * b["swir1"] - 0.6109 * b["swir2"]),
         "range": (-0.5, 0.2),
+        "sensors": ("landsat",),
         "reference": "Crist (1985)",
+    },
+    # ---------------- Tasseled cap: Sentinel-2 (Nedkov 2017, as in DEA calculate_indices) ----------------
+    "TCB_GSO": {
+        "name": "Tasseled Cap Brightness (Sentinel-2, Gram-Schmidt orthogonalisation)",
+        "group": "Tasseled Cap",
+        "bands": ("blue", "green", "red", "nir", "swir1", "swir2"),
+        "func": lambda b: (0.0822 * b["blue"] + 0.136 * b["green"] + 0.2611 * b["red"]
+                           + 0.5741 * b["nir"] + 0.3882 * b["swir1"] + 0.1366 * b["swir2"]),
+        "range": (0.0, 1.0),
+        "sensors": ("sentinel2",),
+        "reference": "Nedkov (2017)",
+    },
+    "TCG_GSO": {
+        "name": "Tasseled Cap Greenness (Sentinel-2, Gram-Schmidt orthogonalisation)",
+        "group": "Tasseled Cap",
+        "bands": ("blue", "green", "red", "nir", "swir1", "swir2"),
+        "func": lambda b: (-0.0635 * b["blue"] + -0.168 * b["green"] + -0.348 * b["red"]
+                           + 0.3895 * b["nir"] + -0.4587 * b["swir1"] + -0.4064 * b["swir2"]),
+        "range": (-0.5, 0.3),
+        "sensors": ("sentinel2",),
+        "reference": "Nedkov (2017)",
+    },
+    "TCW_GSO": {
+        "name": "Tasseled Cap Wetness (Sentinel-2, Gram-Schmidt orthogonalisation)",
+        "group": "Tasseled Cap",
+        "bands": ("blue", "green", "red", "nir", "swir1", "swir2"),
+        "func": lambda b: (0.0649 * b["blue"] + 0.2802 * b["green"] + 0.3072 * b["red"]
+                           + -0.0807 * b["nir"] + -0.4064 * b["swir1"] + -0.5602 * b["swir2"]),
+        "range": (-0.5, 0.2),
+        "sensors": ("sentinel2",),
+        "reference": "Nedkov (2017)",
+    },
+    # ---------------- Fractional cover (DEA product, read not computed) ----------------
+    "FC_PV": {
+        "name": "Photosynthetic (green) vegetation (% of pixel, DEA Fractional Cover product)",
+        "group": "Fractional Cover (DEA product, Landsat only)",
+        "bands": ("fc_pv",),
+        "func": lambda b: b["fc_pv"],
+        "range": (0.0, 100.0),
+        "sensors": ("landsat",),
+        "reference": "DEA Fractional Cover (ga_ls_fc_3), Geoscience Australia",
+    },
+    "FC_NPV": {
+        "name": "Non-photosynthetic vegetation (dead / dry) (% of pixel, DEA Fractional Cover product)",
+        "group": "Fractional Cover (DEA product, Landsat only)",
+        "bands": ("fc_npv",),
+        "func": lambda b: b["fc_npv"],
+        "range": (0.0, 100.0),
+        "sensors": ("landsat",),
+        "reference": "DEA Fractional Cover (ga_ls_fc_3), Geoscience Australia",
+    },
+    "FC_BS": {
+        "name": "Bare soil (% of pixel, DEA Fractional Cover product)",
+        "group": "Fractional Cover (DEA product, Landsat only)",
+        "bands": ("fc_bs",),
+        "func": lambda b: b["fc_bs"],
+        "range": (0.0, 100.0),
+        "sensors": ("landsat",),
+        "reference": "DEA Fractional Cover (ga_ls_fc_3), Geoscience Australia",
     },
     # ---------------- Sentinel-2 only (red-edge) ----------------
     "NDRE": {
@@ -427,6 +596,16 @@ INDEX_CATALOGUE = {
 
 # Bands needed for true-colour QA plots
 RGB_BANDS = ("red", "green", "blue")
+
+# Fractional cover: variable name -> measurement of the DEA Fractional Cover product (percent, uint8)
+FC_PRODUCT = "ga_ls_fc_3"
+FC_BANDS = {"fc_pv": "pv", "fc_npv": "npv", "fc_bs": "bs"}
+
+
+def fc_measurements(indices) -> list:
+    """Fractional-cover measurements (pv / npv / bs) the indices need; empty when none is requested."""
+    needed = [b for i in indices if i in INDEX_CATALOGUE for b in INDEX_CATALOGUE[i]["bands"] if b in FC_BANDS]
+    return [FC_BANDS[b] for b in dict.fromkeys(needed)]
 
 
 # ====================================================================================================
@@ -502,9 +681,10 @@ def index_info(index: str) -> dict:
 # ====================================================================================================
 
 def index_sensors(index: str) -> tuple:
-    """Sensors that carry every band an index needs."""
-    bands = index_bands(index)
-    return tuple(s for s in SENSORS if all(b in sensor_band_map(s) for b in bands))
+    """Sensors that carry every band an index needs (and that the index is limited to, if its entry says so)."""
+    bands = [b for b in index_bands(index) if b not in FC_BANDS]   # FC bands come from their own product
+    allowed = INDEX_CATALOGUE.get(index, {}).get("sensors", SENSORS)
+    return tuple(s for s in allowed if all(b in sensor_band_map(s) for b in bands))
 
 
 def catalogue_table(include_spyndex: bool = False) -> pd.DataFrame:
@@ -586,7 +766,9 @@ def required_measurements(indices, sensor: str, s2_nir: str = "broad", include_r
         generic.extend(index_bands(idx))
     if include_rgb:
         generic.extend(RGB_BANDS)
-    generic = list(dict.fromkeys(generic))
+    generic = [g for g in dict.fromkeys(generic) if g not in FC_BANDS]   # FC is loaded from its own product
+    if not generic:
+        generic = ["red"]   # FC-only runs still need one ARD band for the cloud mask
     order = list(band_map)
     generic.sort(key=order.index)
     # with s2_nir="narrow", "nir" and "nir_2" are both B8A: load it once
