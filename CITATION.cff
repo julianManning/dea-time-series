@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "dea-time-series: band-index time series and composites from Digital Earth Australia Landsat and Sentinel-2"
+type: software
+authors:
+  - family-names: Manning
+    given-names: Julian
+    email: julian.manning@outlook.com
+    orcid: "https://orcid.org/0000-0003-4481-5474"
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/julianManning/dea-time-series"
+keywords:
+  - Digital Earth Australia
+  - Landsat
+  - Sentinel-2
+  - spectral indices
+  - time series
+  - remote sensing
+  - earth observation

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>DEA Time Series</title>
+  <defs>
+    <clipPath id="inner"><circle cx="256" cy="256" r="178"/></clipPath>
+    <path id="star" d="M0 -14 C2 -3 3 -2 14 0 C3 2 2 3 0 14 C-2 3 -3 2 -14 0 C-3 -2 -2 -3 0 -14Z" fill="#FFFFFF"/>
+    <!-- text arcs: top reads over the badge, bottom reads under it, both left to right -->
+    <path id="arcTop" d="M50 256 A206 206 0 0 1 462 256"/>
+    <path id="arcBottom" d="M20 256 A236 236 0 0 0 492 256"/>
+    <path id="tile" d="M0 30 L62 0 L132 30 L70 60 Z"/>
+  </defs>
+
+  <!-- badge -->
+  <circle cx="256" cy="256" r="254" fill="#14304A"/>
+  <circle cx="256" cy="256" r="188" fill="#3DB39E"/>
+  <circle cx="256" cy="256" r="178" fill="#1D4A86"/>
+
+  <g clip-path="url(#inner)">
+    <!-- stars -->
+    <use href="#star" transform="translate(140 132) scale(.7)"/>
+    <use href="#star" transform="translate(212 104) scale(.45)"/>
+    <use href="#star" transform="translate(330 112) scale(.9)"/>
+    <use href="#star" transform="translate(395 165) scale(.5)"/>
+    <use href="#star" transform="translate(104 205) scale(.4)"/>
+
+    <!-- Earth -->
+    <circle cx="256" cy="640" r="292" fill="#2A5FB0" stroke="#79CFFF" stroke-width="7"/>
+    <path d="M150 372 C165 358 190 352 205 362 C214 352 232 352 240 360 C262 356 290 368 300 384 C306 398 298 414 284 420 C270 432 258 428 248 420 C232 426 214 430 196 426 C176 424 160 420 150 410 C138 400 138 384 150 372Z" fill="#2E9E6E"/>
+    <path d="M330 362 C360 352 400 360 430 378 L430 400 C400 404 360 396 330 362Z" fill="#2E9E6E"/>
+    <path d="M80 400 C95 385 115 382 125 392 C120 410 100 418 80 415Z" fill="#2E9E6E"/>
+    <path d="M120 470 Q256 415 392 470" fill="none" stroke="#8FD3FF" stroke-width="5" stroke-linecap="round"/>
+
+    <!-- datacube: stack of time slices -->
+    <g transform="translate(92 206)" stroke="#E9F4F7" stroke-width="3" stroke-linejoin="round">
+      <use href="#tile" transform="translate(0 52)" fill="#1F6F8B"/>
+      <use href="#tile" transform="translate(0 26)" fill="#2A8FA6"/>
+      <use href="#tile" fill="#3DB39E"/>
+      <!-- pixel grid on the top slice -->
+      <path d="M31 15 L101 45 M23.5 18.6 L93 48.6 M62 0 L70 60 M38.5 11.2 L46 71 M85.5 10 L93.5 60" fill="none" stroke-width="1.8" opacity=".85"/>
+    </g>
+    <!-- time arrow down the stack -->
+    <path d="M78 232 V300" stroke="#9FE3D4" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M70 290 L78 304 L86 290" stroke="#9FE3D4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+    <!-- index time series: P10-P90 band, mean line, scene points -->
+    <path d="M246 192 V322 H420" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M256 268 C268 230 282 214 294 222 C306 230 312 252 322 236 C332 220 340 214 350 246 C358 272 364 290 374 278 C384 266 394 222 410 214
+             L410 242 C394 250 384 294 374 306 C364 318 358 300 350 274 C340 242 332 248 322 264 C312 280 306 258 294 250 C282 242 268 258 256 296 Z"
+          fill="#9FE3D4" opacity=".35"/>
+    <path d="M256 282 C268 244 282 228 294 236 C306 244 312 266 322 250 C332 234 340 228 350 260 C358 286 364 304 374 292 C384 280 394 236 410 228"
+          fill="none" stroke="#F7931E" stroke-width="5" stroke-linecap="round"/>
+    <g fill="#F7931E" stroke="#FFFFFF" stroke-width="2.5">
+      <circle cx="256" cy="282" r="6"/>
+      <circle cx="294" cy="236" r="6"/>
+      <circle cx="322" cy="250" r="6"/>
+      <circle cx="350" cy="260" r="6"/>
+      <circle cx="374" cy="292" r="6"/>
+      <circle cx="410" cy="228" r="6"/>
+    </g>
+  </g>
+
+  <!-- ring text -->
+  <text font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="34" font-weight="700" letter-spacing="3" fill="#FFFFFF">
+    <textPath href="#arcTop" startOffset="50%" text-anchor="middle">DEA TIME SERIES</textPath>
+  </text>
+  <text font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" font-weight="700" letter-spacing="2" fill="#9FE3D4">
+    <textPath href="#arcBottom" startOffset="50%" text-anchor="middle">LANDSAT · SENTINEL-2</textPath>
+  </text>
+</svg>

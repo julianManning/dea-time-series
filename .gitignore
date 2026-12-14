@@ -1,0 +1,25 @@
+# Inputs and run outputs (CSVs, figures, caches, composites)
+DATA/
+OUTPUT/
+*.tif
+*.tiff
+*.nc
+*.SAFE/
+*.zip
+.env
+
+# Local backups
+_backup_*/
+
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# OS
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# Claude Code instructions (kept local, not shared)
+CLAUDE.md

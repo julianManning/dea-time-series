@@ -1,0 +1,138 @@
+# dea-time-series project settings: every setting that changes the outputs of p200 (time series) and p210
+# (composites). Both notebooks read this file, so they always use the same polygons, sensors, time,
+# indices, grid and masking. Read with Tools/project_config.py. Only figure picks (which polygon /
+# index a plot shows) stay in the notebooks, next to their plots.
+
+# ---------------- Run ----------------
+run:
+  sensors: [landsat]      # [landsat] | [sentinel2] | [landsat, sentinel2]; each queried separately
+  polygon_rows: null      # e.g. [0] to test one polygon first; null = all
+
+# ---------------- Polygons ----------------
+polygons:
+  path: Example/GPKG/Moreton_Bay_Mangrove_EPSG_7856.gpkg   # .shp or .gpkg; relative = inside this repo folder, whatever it is named (e.g. ~/<NAME>/Example/GPKG/...); absolute paths also work. Example: 9 Moreton Bay mangrove sites (Control / Test), EPSG:7856
+  layer: null             # GeoPackage layer name; null = the only layer (a multi-layer .gpkg must name one)
+  id_field: null          # unique ID column, or null = row number (1, 2, ...)
+  name_field: Name
+  type_field: Type        # e.g. Control / Test
+
+# ---------------- Time ----------------
+time_ranges:              # datacube-style; "2026-07" ends on 31 Jul 2026
+  landsat: ["1988-01", "2026-07"]       # Landsat 5 TM onwards
+  sentinel2: ["2015-07", "2026-07"]     # Sentinel-2A ARD begins mid-2015
+
+# ---------------- Indices ----------------
+# Tested catalogue (Tools/band_index_catalogue_utility.py, primary). Full set:
+#   NDVI, kNDVI, EVI, EVI2, SAVI, MSAVI, OSAVI, GNDVI, NIRv, LAI    greenness / structure
+#   NDMI, NBR, NBR2                                                 moisture / disturbance
+#   NDWI, MNDWI, BSI, AWEI_ns, AWEI_sh, WI                          water / soil
+#   NDBI, BUI, BAEI, NBI                                            built-up
+#   BAI, NDSI, CMR, FMR, IOR                                        burn, snow & minerals
+#   TCB, TCG, TCW                                                   tasseled cap
+#   NDRE, CIre, NDCI, MTCI                                          red-edge (Sentinel-2 only)
+# Any other name is computed with spyndex as a fallback (~280; catalogue_table(include_spyndex=True)).
+# Roles for the mangrove tidal-wetting / dieback study:
+#   kNDVI - main greenness / condition, no saturation in dense canopy (alt: EVI)
+#   NDRE  - early chlorophyll stress, red-edge (B5 is 20 m) (alt: CIre)
+#   NDMI  - canopy water / salt stress - most direct link to wetting deficit
+#   NIRv  - structure x greenness, tracks canopy thinning and loss
+#   NDVI  - comparison with other studies only (saturates)
+# Not used: SAVI, MSAVI (dry-soil correction, wrong over mud/water), GNDVI (redundant with NDRE),
+#           LAI (empirical EVI rescale, not calibrated for mangroves),
+#           NBR (overlaps NDMI; use its year-on-year change only for abrupt loss)
+indices: [kNDVI, NDRE, NDMI, NIRv, NDVI]
+s2_nir: broad             # broad = B8 (DEA default) | narrow = B8A (closer to Landsat NIR, 20 m)
+
+# ---------------- Grid ----------------
+grid:
+  output_crs: auto        # polygon CRS if projected, else UTM; or e.g. "EPSG:32756"
+  resolution: {landsat: 30, sentinel2: 10}
+  all_touched: false      # true = every pixel the polygon touches (more pixels, more edge mixing)
+
+# ---------------- Loading & masking ----------------
+loading:
+  cloud_mask: {landsat: fmask, sentinel2: fmask}   # or s2cloudless for Sentinel-2
+  fmask_categories: [valid]                          # drop water (flooded mangrove) and snow (misread cloud)
+  mask_filters: [[opening, 2], [dilation, 3]]        # null = no morphological filtering
+  ls7_slc_off: true                                  # false drops Landsat 7 after 31 May 2003
+
+# ---------------- Scene QA & statistics (p200) ----------------
+scene_qa:
+  min_valid_fraction: 0.75   # valid pixels / polygon pixels
+  min_valid_pixels: 5        # guards very small polygons
+  percentiles: [10, 90]
+
+# ---------------- Temporal steps (p200 CSVs; anchor and year start also used by p210) ----------------
+temporal:
+  outputs:                   # steps: [daily, 1] = one row per kept scene, [monthly, n], [yearly, n]; the first is plotted
+    landsat: [[monthly, 3], [yearly, 1], [daily, 1]]     # Landsat months are thin (often 0-1 scene)
+    sentinel2: [[monthly, 1], [monthly, 3], [daily, 1], [yearly, 1]]
+  anchor: calendar           # calendar | range_start
+  year_start_month: 1        # 7 = July-June years
+  min_scenes: 1              # periods with fewer kept scenes get empty statistics
+
+# ---------------- Modelled tide at acquisition time (p200, eo-tides on the DEA Sandbox) ----------------
+tide:
+  model_tides: true
+  model: FES2022             # any model on the Sandbox, e.g. EOT20, FES2014
+  directory: null            # null = Sandbox default /var/share/tide_models
+  phases: true               # also record high/low + flow/ebb (needs a recent eo-tides)
+  coverage_freq: 1h          # step of the full modelled tide series for the coverage table
+  reference_gauge: "Brisbane Bar (MSQ standard port)"
+  msl_above_lat: 1.32        # m; m LAT = m MSL + 1.32 (null = no LAT column)
+  # Brisbane Bar planes, m LAT: MLWS 0.42 · MLWN 0.82 · MSL 1.32 · MHWN 1.84 · MHWS 2.22 · HAT 2.78 (check current MSQ tables)
+  filter_max_m_msl: null     # null = record the tide only; e.g. 0.52 (= MHWN 1.84 - 1.32) removes scenes above it
+  filter_by_polygon: {}      # e.g. {"8": 0.30} (Poly_ID: m MSL, e.g. from each site's floor elevation)
+
+# ---------------- Scene clean-up (p200; no reload, runs on the scene statistics) ----------------
+clean_up:
+  enabled: true              # outputs end in _Clean
+  export_raw: false          # true = also write the uncleaned period CSVs
+  reference_index: NDVI      # drives the scene decisions (applied to every index)
+  low_value_threshold: 0.20  # scene mean below this = missed cloud; null = off
+  outlier_window_days: 120
+  outlier_z: 3.5
+  outlier_min_neighbours: 6
+  regional_drop: 0.10        # cross-site: date removed if the sites' median anomaly < -this; null = off
+  regional_min_sites: 5      # ... and at least this many sites have a scene passing QA that day
+  regional_window_days: 365  # each site's anomaly = value - its own median over ± this window
+  apply_platform_offsets: {landsat: true, sentinel2: false}   # Landsat L5->L7 ≈ +0.03, L7->L8 ≈ +0.015 NDVI
+  reference_platform: {landsat: landsat-8, sentinel2: sentinel-2a}
+  offset_scope: pooled       # offsets pooled over polygons
+
+# ---------------- Composites (p210) ----------------
+composites:
+  # Steps per sensor; several per list are allowed, e.g. [[daily, 1], [monthly, 3]].
+  #   [daily, 1]   = one GeoTIFF per scene date p200 kept (statistic "scene"; stats below ignored; no count raster)
+  #   [monthly, n] = n-month composites, e.g. [monthly, 1] monthly, [monthly, 3] quarterly
+  #   [yearly, n]  = n-year composites (year start: temporal.year_start_month)
+  # Typical: landsat [[monthly, 3]] (Landsat months are thin), sentinel2 [[monthly, 1]]
+  steps:
+    landsat: [[daily, 1]]      # [[daily, 1]] | [[monthly, 3]] | [[yearly, 1]]
+    sentinel2: [[daily, 1]]    # [[daily, 1]] | [[monthly, 1]] | [[yearly, 1]]
+  stats: [median, p90]       # any of median, mean, std, min, max, p10, p25, p75, p90
+  indices: null              # e.g. [kNDVI, NDMI]; null = all of indices
+  scene_source: clean        # clean = scenes kept by p200's clean-up (run p200 first) | qa = own valid-fraction test
+  apply_platform_offsets: true      # clean only: add p200's per-scene platform offset
+  scene_min_valid_fraction: 0.75    # qa only
+  min_obs_per_pixel: 1       # fewer valid observations -> NoData; 2-3 for more robust medians
+  clip_to_polygon: true      # NoData outside the polygon
+  write_count: true          # valid-observation count raster per period
+  overwrite: true            # true after a p200 re-run (the scene selection has changed); false = skip existing files
+
+# ---------------- Band export (p210; off by default) ----------------
+# Composites the raw reflectance bands (same periods, scenes and statistics as the index composites),
+# so any index can be computed later. One multi-band GeoTIFF per resolution group, every band labelled.
+band_export:
+  enabled: false
+  resolution: {}             # {} = native: S2 10 / 20 / 60 m groups, Landsat 30 m. e.g. {sentinel2: 30} = all S2 bands on one 30 m grid
+  landsat_extras: []         # optional platform-specific groups: 30m_LS89 (coastal), 15m_LS7 (pan), 15m_LS89 (pan)
+  resampling: average        # reflectance resampling for band loads (cloud masks stay nearest)
+
+# ---------------- Performance & output ----------------
+performance:
+  time_block_years: {landsat: 4, sentinel2: 2}   # years loaded per block; lower for very large polygons
+  resume: true               # p200: reuse cached scene statistics when the settings are unchanged
+  max_memory_gb: 6           # p210: in-memory stack limit per period (Sandbox 15 GB, shared with Dask)
+  scenes_per_compute: 8      # p210
+output_folder: OUTPUT
