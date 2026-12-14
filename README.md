@@ -1,5 +1,7 @@
 # 🛰️ dea-time-series
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25178002.svg)](https://doi.org/10.5281/zenodo.25178002)
+
 <table align="right">
   <tr>
     <td align="center">
@@ -208,7 +210,7 @@ Native resolution by default; `band_export.resolution: {sentinel2: 30}` puts eve
 * Memory: the Sandbox limit of about 15 GB is respected by time-blocked loading; lower `performance.time_block_years` for very large polygons.
 
 ## 📚 Citation & Data Attribution
-* **Citing this software**: use **"Cite this repository"** in the GitHub sidebar (generated from `CITATION.cff`).
+* **Citing this software**: use **"Cite this repository"** in the GitHub sidebar (generated from `CITATION.cff`), or cite the Zenodo archive: **[doi:10.5281/zenodo.25178002](https://doi.org/10.5281/zenodo.25178002)**.
 * **DEA data**: Digital Earth Australia Collection 3 surface reflectance, © Geoscience Australia, licensed under CC BY 4.0.
 * **spyndex**: Montero, D. et al. (2023). A standardized catalogue of spectral indices to advance the use of remote sensing in Earth system research. *Scientific Data* 10, 197.
 * **Tides**: modelled with `eo-tides` (Geoscience Australia) and the FES2022 tide model.
